@@ -1,0 +1,14 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: uetiko-local-cert
+  namespace: web-lab
+spec:
+  secretName: uetiko-local-tls
+  commonName: "*.uetiko.local"
+  dnsNames:
+    - "*.uetiko.local"
+    - "www.uetiko.local"
+  issuerRef:
+    name: selfsigned-issuer
+    kind: ClusterIssuer
