@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wordpress
+  namespace: wordpress-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: wordpress
+  template:
+    metadata:
+      labels:
+        app: wordpress
+    spec:
+      securityContext:
+        fsGroup: 82
+      initContainers:
+        - name: init-wordpress
+          image: alpine:3.20
+          command:
+            - sh
+            - -c
+            - |
+              echo "Downloading WordPress..."
+              apk add --no-cache curl tar
+              curl -o /tmp/wp.tar.gz https://wordpress.org/latest.tar.gz
+              mkdir -p /var/www/html
+              tar -xzf /tmp/wp.tar.gz -C /var/www/html --strip-components=1
+              
+              echo "Fixing permissions..."
+              chown -R  82:82 /var/www/html
+              chmod -R 755 /var/www/html
+
+          volumeMounts:
+            - name: wp-content
+              mountPath: /var/www/html
+      containers:
+        - name: php-fpm
+          image: uetiko/wordpress-fpm:v0.1.1
+          securityContext:
+            runAsUser: 82
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+          volumeMounts:
+            - name: wp-content
+              mountPath: /var/www/html/
+          env:
+            - name: WORDPRESS_ENV
+              value: "production"
+            - name: WP_HOME
+              value: "https://blog.uetiko.local"
+            - name: WP_SITEURL
+              value: "https://blog.uetiko.local"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+
+        - name: nginx
+          image: uetiko/wordpress-nginx:v0.1.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: wp-content
+              mountPath: /var/www/html/
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+
+      volumes:
+        - name: wp-content
+          persistentVolumeClaim:
+            claimName: wordpress-content-pvc
