@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uetiko-static-ing
+  namespace: web-lab
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-issuer
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - www.uetiko.local
+      secretName: uetiko-local-tls
+  rules:
+    - host: www.uetiko.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: uetiko-static-svc
+                port:
+                  number: 80

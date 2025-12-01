@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: uetiko-static-svc
+  namespace: web-lab
+spec:
+  selector:
+    app: uetiko-static
+  ports:
+    - port: 80
+      targetPort: 80
